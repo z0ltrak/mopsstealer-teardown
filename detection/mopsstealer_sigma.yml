@@ -1,0 +1,100 @@
+title: MopsStealer Persistence and C2 Activity
+id: d4e8f2a1-7c3b-4a9e-b6d5-1f2e3a4b5c6d
+status: experimental
+description: Detects MopsStealer (TrojanPony campaign) host-based indicators
+author: z0ltrak
+date: 2026-12-10
+references:
+    - https://www.air.security/blog-posts/trojanpony
+    - https://www.stepsecurity.io/blog/mops-stealer-detection-claude-developer-machines
+tags:
+    - attack.persistence
+    - attack.t1053.005
+    - attack.defense_evasion
+    - attack.t1562.001
+    - attack.t1036.005
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection_persistence_path:
+        TargetFilename|contains: 'C:\ProgramData\Windows\Microsoft\RuntimeBroker'
+    condition: selection_persistence_path
+falsepositives:
+    - Unlikely (legitimate RuntimeBroker.exe lives in System32)
+level: critical
+---
+title: MopsStealer Defender Exclusion Tampering
+id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+status: experimental
+description: Detects PowerShell commands adding Defender exclusions used by MopsStealer
+author: z0ltrak
+date: 2026-12-10
+tags:
+    - attack.defense_evasion
+    - attack.t1562.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|contains|all:
+            - 'Add-MpPreference'
+            - '-ExclusionPath'
+            - 'ProgramData\Windows\Microsoft'
+    condition: selection
+falsepositives:
+    - Legitimate admin adding exclusions (review context)
+level: high
+---
+title: MopsStealer C2 Network Connections
+id: f1e2d3c4-b5a6-9807-6543-210fedcba987
+status: experimental
+description: Detects outbound connections to MopsStealer C2 ports (TCP 406/408)
+author: z0ltrak
+date: 2026-12-10
+tags:
+    - attack.command_and_control
+    - attack.t1071.001
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection_ports:
+        DestinationPort:
+            - 406
+            - 408
+        Initiated: 'true'
+    selection_domains:
+        DestinationHostname|endswith:
+            - '.duckdns.org'
+        Initiated: 'true'
+    selection_known_c2:
+        DestinationHostname:
+            - 'mopsteam.cc'
+            - 'mopsikimilie.cc'
+            - 'moooooooooooops.cv'
+        Initiated: 'true'
+    condition: 1 of selection_*
+falsepositives:
+    - Custom applications using non-standard ports (rare for 406/408)
+level: critical
+---
+title: MopsStealer Mutex Creation
+id: 12345678-abcd-ef01-2345-6789abcdef01
+status: experimental
+description: Detects creation of the MopsStealer mutex
+author: z0ltrak
+date: 2026-12-10
+tags:
+    - attack.execution
+logsource:
+    category: create_mutex
+    product: windows
+detection:
+    selection:
+        MutexName: 'Global\RuntimeBrokerAds'
+    condition: selection
+falsepositives:
+    - None known
+level: critical
